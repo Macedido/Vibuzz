@@ -118,6 +118,7 @@ export class AiService {
       specialized: usable(chains.specialized),
       vision: usable(chains.vision),
       embedding: usable(chains.embedding),
+      mature: usable(chains.mature ?? []),
     };
     // Gracefully reuse neighbouring tiers when one is not configured.
     if (!this.chains.advanced.length) this.chains.advanced = this.chains.specialized.length ? this.chains.specialized : this.chains.fast;
@@ -164,6 +165,8 @@ export class AiService {
         env.MODEL_VISION ??
           pick(has('anthropic') && 'anthropic:claude-sonnet-5-5', has('gemini') && 'gemini:gemini-flash-latest,gemini:gemini-3-flash-preview,gemini:gemini-flash-lite-latest', has('openai') && 'openai:gpt-5-mini', free(FREE_VISION)),
       ),
+      // Opt-in: only when MODEL_MATURE is set. Falls back to the keyless free models, never to Gemini.
+      mature: parseChain(env.MODEL_MATURE ? [env.MODEL_MATURE, free(FREE_ADVANCED)].filter(Boolean).join(',') : undefined),
       // Embedding model must stay the same once memories exist (vectors are not comparable across models).
       embedding: parseChain(
         env.MODEL_EMBEDDING ?? (has('supabase') ? 'supabase:gte-small' : has('openai') ? 'openai:text-embedding-3-small' : undefined),
@@ -216,7 +219,12 @@ export class AiService {
    * provider fails before producing any text, and "hedges": when the current model
    * is slow to start, the next one runs in parallel and the first to answer wins.
    */
-  async stream(cap: Tier | 'vision', req: ChatRequest, meta: UsageMeta, onText: (t: string) => void): Promise<ChatResult> {
+  /** True when an adult-content model chain is configured. */
+  get hasMature(): boolean {
+    return this.chains.mature.length > 0;
+  }
+
+  async stream(cap: Tier | 'vision' | 'mature', req: ChatRequest, meta: UsageMeta, onText: (t: string) => void): Promise<ChatResult> {
     const all = this.chains[cap];
     if (!all.length) throw new NotConfiguredError('modelo de linguagem');
     // Background work (summaries, memories, scene) goes to the free models so Gemini's daily quota lasts for replies.
@@ -297,7 +305,7 @@ export class AiService {
     it: AsyncIterator<StreamChunk>,
     first: IteratorResult<StreamChunk>,
     started: number,
-    cap: Tier | 'vision',
+    cap: Tier | 'vision' | 'mature',
     meta: UsageMeta,
     onText: (t: string) => void,
     detach: () => void,
