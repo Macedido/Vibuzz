@@ -1,5 +1,5 @@
 export type Tier = 'fast' | 'advanced' | 'specialized';
-export type Capability = Tier | 'vision' | 'embedding';
+export type Capability = Tier | 'vision' | 'embedding' | 'mature';
 
 export type ContentPart =
   | { type: 'text'; text: string }
