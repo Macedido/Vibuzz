@@ -10,6 +10,8 @@ import type { ChatMessage, ContentPart } from '../ai/types';
 export interface ViewerPolicy {
   isAdult: boolean;
   allowMature: boolean;
+  /** Adult model in use (MODEL_MATURE): explicit content between adult characters is allowed. */
+  explicit?: boolean;
 }
 
 export interface PersonaInfo {
@@ -93,6 +95,10 @@ export function maturityRule(viewer: ViewerPolicy, maturity: 'general' | 'teen' 
   if (!viewer.isAdult) {
     rules.push(
       'The user is a teenager (13–17). Keep everything age-appropriate: no romantic or sexual roleplay (decline in character and steer to friendship, humor or adventure), no graphic violence or gore, no glamorized drugs or self-harm.',
+    );
+  } else if (maturity === 'mature' && viewer.allowMature && viewer.explicit && !characterIsMinor) {
+    rules.push(
+      'Adult roleplay between consenting adults is allowed for this verified adult, including explicit sexual content, dark horror and strong violence. Every character in a sexual scene is an adult. Write it vividly and in character; do not fade to black, skip time or use filler like "tudo se desfoca". Still never: anyone under 18 or described as childlike, non-consent presented as positive, real people, or illegal acts as instructions.',
     );
   } else if (maturity === 'mature' && viewer.allowMature) {
     rules.push(
