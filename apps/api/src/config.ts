@@ -48,6 +48,8 @@ const envSchema = z.object({
   MODEL_FAST: z.string().optional(),
   MODEL_ADVANCED: z.string().optional(),
   MODEL_SPECIALIZED: z.string().optional(),
+  /** Model chain for adult (mature) characters with verified adults, e.g. an uncensored model via COMPAT (OpenRouter). Empty = off. */
+  MODEL_MATURE: z.string().optional(),
   MODEL_VISION: z.string().optional(),
   MODEL_EMBEDDING: z.string().optional(),
   MODERATION_PROVIDER: z.enum(['openai', 'llm', 'none']).optional(),
