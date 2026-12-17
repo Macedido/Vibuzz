@@ -7,7 +7,7 @@ import { chooseChatTier, creativityToTemperature, type AiService } from '../ai/s
 import type { Repo } from '../conversations/repo';
 import type { ImageService } from '../images/service';
 import type { MemoryService } from '../memory/service';
-import { buildSystemPrompt, buildTranscript, extractPhoto, type CastMember, type TranscriptMessage } from './prompts';
+import { buildSystemPrompt, buildTranscript, extractPhoto, sheetSuggestsMinor, type CastMember, type TranscriptMessage } from './prompts';
 import { currentScene } from './scene';
 
 export function toApiMessage(m: MessageRow): ApiMessage {
@@ -115,6 +115,9 @@ export class IntelligenceEngine {
     }
 
     const tier = chooseChatTier({ isGroup, speakers: speakers.length, userChars: lastUser?.content.length ?? 0, hasImages: inlineImages.size > 0 });
+    // Uncensored model only for adult characters, verified adults, 1:1 chats, and never for minor characters.
+    const useMature =
+      this.ai.hasMature && !isGroup && character.maturity === 'mature' && input.viewer.isAdult && input.viewer.allowMature && !sheetSuggestsMinor(character.sheet);
     const temperature = creativityToTemperature(conv.creativity);
     const created: MessageRow[] = [];
     let parentId = input.parentId;
@@ -135,7 +138,7 @@ export class IntelligenceEngine {
       const system = buildSystemPrompt({
         character: { name: character.name, sheet: character.sheet, maturity: character.maturity },
         group: isGroup ? { name: character.name, sheet: character.sheet, cast: castInfo, speakerId: sp.id } : undefined,
-        viewer: { isAdult: input.viewer.isAdult, allowMature: input.viewer.allowMature },
+        viewer: { isAdult: input.viewer.isAdult, allowMature: input.viewer.allowMature, explicit: useMature },
         persona: persona
           ? { name: persona.name, gender: persona.gender, age: persona.age, biography: persona.biography, personality: persona.personality, appearance: persona.appearance, history: persona.history, extra: persona.extra }
           : null,
@@ -213,7 +216,7 @@ export class IntelligenceEngine {
       let failure: unknown = null;
       try {
         result = await this.ai.stream(
-          tier,
+          useMature ? 'mature' : tier,
           {
             system,
             messages,
